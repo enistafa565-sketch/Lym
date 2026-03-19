@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Camera Access Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .camera-section {
+            margin: 20px 0;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        video, canvas {
+            width: 100%;
+            max-width: 400px;
+            border: 2px solid #333;
+            border-radius: 5px;
+            margin: 10px 0;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        .status {
+            padding: 10px;
+            margin: 10px 0;
+            border-radius: 5px;
+        }
+        .success { background-color: #d4edda; color: #155724; }
+        .error { background-color: #f8d7da; color: #721c24; }
+        .info { background-color: #d1ecf1; color: #0c5460; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Camera Access Security Test</h1>
+        <p>This page demonstrates browser camera access for security testing purposes.</p>
+        
+        <div id="status" class="status info">
+            Click a button below to request camera access.
+        </div>
+
+        <div class="camera-section">
+            <h3>Front Camera (Selfie)</h3>
+            <video id="frontVideo" autoplay playsinline></video>
+            <canvas id="frontCanvas" style="display:none;"></canvas>
+            <div>
+                <button onclick="startFrontCamera()">Start Front Camera</button>
+                <button onclick="captureFrontPhoto()">Capture Photo</button>
+                <button onclick="stopFrontCamera()">Stop Camera</button>
+            </div>
+            <div id="frontStatus"></div>
+        </div>
+
+        <div class="camera-section">
+            <h3>Back Camera</h3>
+            <video id="backVideo" autoplay playsinline></video>
+            <canvas id="backCanvas" style="display:none;"></canvas>
+            <div>
+                <button onclick="startBackCamera()">Start Back Camera</button>
+                <button onclick="captureBackPhoto()">Capture Photo</button>
+                <button onclick="stopBackCamera()">Stop Camera</button>
+            </div>
+            <div id="backStatus"></div>
+        </div>
+
+        <div class="camera-section">
+            <h3>Captured Photos</h3>
+            <div id="capturedPhotos"></div>
+        </div>
+    </div>
+
+    <script>
+        let frontStream = null;
+        let backStream = null;
+
+        // Update status message
+        function updateStatus(message, type = 'info') {
+            const status = document.getElementById('status');
+            status.textContent = message;
+            status.className = `status ${type}`;
+        }
+
+        // Start front camera
+        async function startFrontCamera() {
+            try {
+                frontStream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: 'user' },
+                    audio: false
+                });
+                document.getElementById('frontVideo').srcObject = frontStream;
+                updateStatus('Front camera access granted', 'success');
+                document.getElementById('frontStatus').innerHTML = 
+                    '<span class="success">✓ Front camera active</span>';
+            } catch (err) {
+                updateStatus(`Front camera error: ${err.message}`, 'error');
+                document.getElementById('frontStatus').innerHTML = 
+                    `<span class="error">✗ ${err.message}</span>`;
+            }
+        }
+
+        // Start back camera
+        async function startBackCamera() {
+            try {
+                backStream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: 'environment' },
+                    audio: false
+                });
+                document.getElementById('backVideo').srcObject = backStream;
+                updateStatus('Back camera access granted', 'success');
+                document.getElementById('backStatus').innerHTML = 
+                    '<span class="success">✓ Back camera active</span>';
+            } catch (err) {
+                updateStatus(`Back camera error: ${err.message}`, 'error');
+                document.getElementById('backStatus').innerHTML = 
+                    `<span class="error">✗ ${err.message}</span>`;
+            }
+        }
+
+        // Capture photo from front camera
+        function captureFrontPhoto() {
+            const video = document.getElementById('frontVideo');
+            const canvas = document.getElementById('frontCanvas');
+            const context = canvas.getContext('2d');
+            
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            context.drawImage(video, 0, 0);
+            
+            const photoData = canvas.toDataURL('image/jpeg');
+            displayPhoto(photoData, 'Front Camera');
+            updateStatus('Front photo captured', 'success');
+        }
+
+        // Capture photo from back camera
+        function captureBackPhoto() {
+            const video = document.getElementById('backVideo');
+            const canvas = document.getElementById('backCanvas');
+            const context = canvas.getContext('2d');
+            
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            context.drawImage(video, 0, 0);
+            
+            const photoData = canvas.toDataURL('image/jpeg');
+            displayPhoto(photoData, 'Back Camera');
+            updateStatus('Back photo captured', 'success');
+        }
+
+        // Display captured photo
+        function displayPhoto(dataUrl, label) {
+            const container = document.getElementById('capturedPhotos');
+            const img = document.createElement('img');
+            img.src = dataUrl;
+            img.style.maxWidth = '200px';
+            img.style.margin = '10px';
+            img.style.border = '2px solid #333';
+            img.style.borderRadius = '5px';
+            
+            const labelEl = document.createElement('div');
+            labelEl.textContent = label + ' - ' + new Date().toLocaleTimeString();
+            labelEl.style.fontSize = '12px';
+            labelEl.style.color = '#666';
+            
+            container.appendChild(labelEl);
+            container.appendChild(img);
+        }
+
+        // Stop camera streams
+        function stopFrontCamera() {
+            if (frontStream) {
+                frontStream.getTracks().forEach(track => track.stop());
+                frontStream = null;
+                document.getElementById('frontVideo').srcObject = null;
+                document.getElementById('frontStatus').innerHTML = 
+                    '<span class="info">Camera stopped</span>';
+            }
+        }
+
+        function stopBackCamera() {
+            if (backStream) {
+                backStream.getTracks().forEach(track => track.stop());
+                backStream = null;
+                document.getElementById('backVideo').srcObject = null;
+                document.getElementById('backStatus').innerHTML = 
+                    '<span class="info">Camera stopped</span>';
+            }
+        }
+
+        // Auto-request cameras on page load (for testing)
+        window.addEventListener('load', () => {
+            updateStatus('Click buttons to test camera access. Browser will request permissions.', 'info');
+        });
+    </script>
+</body>
+</html>
